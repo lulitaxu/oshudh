@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
 import { checkInteractions } from "@/lib/providers/gemini";
+import { findDeterministicFindings, mergeFindings } from "@/lib/duplicate-check";
 
 // POST /api/interactions  { medicines: [{ name, strength }] }
 // Returns { interactions: [{ drugs, severity, effect }] }.
@@ -73,12 +74,6 @@ export async function POST(req) {
   const peek = peekRateLimit(req, "interactions", INTERACTION_LIMITS);
   if (!peek.ok) return tooMany(peek.retryAfter);
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      return NextResponse.json(
-        { error: "Interaction checks are not available right now." },
-        { status: 503 }
-      );
-    }
     let body;
     try {
       body = await req.json();
@@ -98,6 +93,13 @@ export async function POST(req) {
     if (checked.medicines.length < 2) {
       return NextResponse.json({ interactions: [] });
     }
+    const deterministic = findDeterministicFindings(checked.medicines);
+    if (!process.env.GEMINI_API_KEY) {
+      return NextResponse.json({
+        interactions: deterministic,
+        deterministic_only: true,
+      });
+    }
 
     // Validation passed — now consume per-IP budget.
     const rl = rateLimit(req, "interactions", INTERACTION_LIMITS);
@@ -105,16 +107,23 @@ export async function POST(req) {
 
     // Global daily circuit-breaker (see lib/rate-limit.js).
     if (!consumeProviderBudget()) {
-      return NextResponse.json(
-        {
-          error:
-            "Oshudh has hit its daily reading limit. Please try again tomorrow.",
-        },
-        { status: 503 }
-      );
+      return NextResponse.json({
+        interactions: deterministic,
+        deterministic_only: true,
+      });
     }
-    const result = await checkInteractions(checked.medicines);
-    return NextResponse.json({ ...result });
+    let result;
+    try {
+      result = await checkInteractions(checked.medicines);
+    } catch {
+      return NextResponse.json({
+        interactions: deterministic,
+        deterministic_only: true,
+      });
+    }
+    return NextResponse.json({
+      interactions: mergeFindings(deterministic, result.interactions),
+    });
   } catch (err) {
     // Provider details stay in the server log; clients get a generic line.
     console.error("interaction check failed:", err);
