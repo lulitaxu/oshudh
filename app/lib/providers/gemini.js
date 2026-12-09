@@ -258,6 +258,9 @@ interactions that are well established in clinical references.
 Rules:
 - Report ONLY interactions you are confident are real and documented.
   When unsure, omit the pair entirely. Never invent an interaction.
+- Also report duplication: if two listed medicines contain the same active
+  ingredient (the same generic), report that pair as "major" and say in the
+  effect line that both contain the same ingredient, so the dose is doubled.
 - Severity: "major" (avoid the combination, seek medical advice promptly),
   "moderate" (monitor closely, tell the doctor), "minor" (usually manageable).
 - One plain-language line per interaction: what happens.
