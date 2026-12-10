@@ -88,7 +88,7 @@ function tooMany(retryAfter) {
 export async function POST(req) {
   // Peek first: cheap validation below runs before any budget is
   // consumed, so malformed requests cannot burn a shared IP's budget.
-  const peek = peekRateLimit(req, "parse", PARSE_LIMITS);
+  const peek = await peekRateLimit(req, "parse", PARSE_LIMITS);
   if (!peek.ok) return tooMany(peek.retryAfter);
   try {
     let body;
@@ -134,7 +134,7 @@ export async function POST(req) {
     }
 
     // Validation passed — now consume per-IP budget.
-    const rl = rateLimit(req, "parse", PARSE_LIMITS);
+    const rl = await rateLimit(req, "parse", PARSE_LIMITS);
     if (!rl.ok) return tooMany(rl.retryAfter);
 
     const provider = pickProvider();
@@ -142,7 +142,7 @@ export async function POST(req) {
     if (provider === "gemini" || provider === "meta") {
       // Global daily circuit-breaker: bounds total provider spend per
       // instance across all IPs (see lib/rate-limit.js).
-      if (!consumeProviderBudget()) {
+      if (!(await consumeProviderBudget())) {
         return NextResponse.json(
           {
             error:

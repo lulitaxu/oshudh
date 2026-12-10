@@ -71,7 +71,7 @@ export async function POST(req) {
   // Peek first: the key check and request validation below run before
   // any budget is consumed, so 503/400 responses cannot burn the budget
   // that legitimate requests behind the same shared IP need.
-  const peek = peekRateLimit(req, "interactions", INTERACTION_LIMITS);
+  const peek = await peekRateLimit(req, "interactions", INTERACTION_LIMITS);
   if (!peek.ok) return tooMany(peek.retryAfter);
   try {
     let body;
@@ -102,11 +102,11 @@ export async function POST(req) {
     }
 
     // Validation passed — now consume per-IP budget.
-    const rl = rateLimit(req, "interactions", INTERACTION_LIMITS);
+    const rl = await rateLimit(req, "interactions", INTERACTION_LIMITS);
     if (!rl.ok) return tooMany(rl.retryAfter);
 
     // Global daily circuit-breaker (see lib/rate-limit.js).
-    if (!consumeProviderBudget()) {
+    if (!(await consumeProviderBudget())) {
       return NextResponse.json({
         interactions: deterministic,
         deterministic_only: true,
