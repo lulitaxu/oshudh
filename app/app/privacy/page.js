@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Footer from "@/components/Footer";
+import Footer from "@/components/layout/Footer";
 
 export const metadata = {
   title: "Privacy Policy — Oshudh",
@@ -63,9 +63,16 @@ export default function Privacy() {
           prescription without their consent.
         </p>
 
+        <h2>Location and maps</h2>
+        <p>
+          If you use the pharmacy search or map, your location is sent to our
+          server to find nearby pharmacies (OpenStreetMap data) and to draw a
+          route (the public OSRM routing service). We do not store it.
+        </p>
+
         <h2>What we don't collect</h2>
         <p>
-          No name, no email, no phone number, no location. We set no
+          No name, no email, no phone number, no stored location. We set no
           advertising or tracking cookies. We do use Vercel Web Analytics,
           a cookieless page-view counter run by our host, Vercel: it
           records which pages are visited, along with basic device and
@@ -88,6 +95,8 @@ export default function Privacy() {
         <h2>Contact</h2>
         <p>
           Questions about privacy:{" "}
+          <a href="mailto:shakilahmedzunayed@gmail.com">shakilahmedzunayed@gmail.com</a>
+          <br />
           <a href="mailto:contact@arafatarzu.me">contact@arafatarzu.me</a>
         </p>
       </article>

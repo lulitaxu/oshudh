@@ -46,11 +46,16 @@ body {
 
 /* ---------- letterhead ---------- */
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 72px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 26px 0 14px;
+  padding: 0 0 6px;
+  background: var(--paper);
   border-bottom: 3px double var(--line-strong);
 }
 .brand {

@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { SAMPLE_PARSE } from "@/lib/mock";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
-import { metaParsePrescription } from "@/lib/providers/meta";
-import { geminiParsePrescription } from "@/lib/providers/gemini";
+import { aiProvider, aiParsePrescription } from "@/lib/ai";
 
 // POST /api/parse  { image: "data:image/jpeg;base64,..." }
 // Returns the structured parse JSON. Keys stay server-side.
@@ -59,10 +58,7 @@ function imageBytesMatchType(image, imageType) {
 }
 
 function pickProvider() {
-  if (process.env.MODEL_PROVIDER) return process.env.MODEL_PROVIDER;
-  if (process.env.GEMINI_API_KEY) return "gemini";
-  if (process.env.META_API_KEY) return "meta";
-  return "mock";
+  return aiProvider();
 }
 
 // Each call spends paid vision-model quota and the route is public, so
@@ -151,10 +147,7 @@ export async function POST(req) {
           { status: 503 }
         );
       }
-      const parsed =
-        provider === "gemini"
-          ? await geminiParsePrescription(image)
-          : await metaParsePrescription(image);
+      const parsed = await aiParsePrescription(image);
       return NextResponse.json({ ...parsed });
     }
 
@@ -176,6 +169,13 @@ export async function POST(req) {
   } catch (err) {
     // Provider details stay in the server log; clients get a generic line.
     console.error("parse failed:", err);
+    // 429/503/529 = the model is busy or over its limit, not a bad photo.
+    if (err && [429, 503, 529].includes(err.status)) {
+      return NextResponse.json(
+        { error: "The AI is busy right now. Please wait a minute and try again." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       {
         error:

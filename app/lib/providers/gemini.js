@@ -4,10 +4,10 @@
 
 const DEFAULT_MODEL = "gemini-3.8-flash";
 // Lighter model with more free-tier headroom. Used automatically when the
-// primary model is overloaded or rate-limited (503/529/429).
+// primary model returns an error.
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
-const SYSTEM_PROMPT = `You are the vision parser for Oshudh, a medication companion app for Bangladesh.
+export const SYSTEM_PROMPT = `You are the vision parser for Oshudh, a medication companion app for Bangladesh.
 You read photos of handwritten medical prescriptions and return structured data.
 You are a transcription layer only. You never give medical advice.
 
@@ -152,7 +152,7 @@ export async function geminiParsePrescription(imageDataUrl) {
 }
 
 // Generic JSON call with automatic fallback to the lighter model on
-// capacity errors (429/503/529). Config errors throw immediately.
+// any error except a rejected key (401/403).
 export async function geminiJson({ systemPrompt, parts, temperature = 0.2, maxOutputTokens = 2048 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY not set");
@@ -178,27 +178,29 @@ export async function geminiJson({ systemPrompt, parts, temperature = 0.2, maxOu
         throw new Error("model returned invalid JSON");
       }
     } catch (err) {
-      if (!isCapacityError(err)) throw err;
+      // Any failure moves on to the fallback model, except a rejected key,
+      // which would fail the same way on every model.
+      if (err.status === 401 || err.status === 403) throw err;
+      console.error(`Gemini ${model} failed:`, err.message);
       lastErr = err;
     }
   }
   throw lastErr;
 }
 
-// Capacity is classified ONLY by the HTTP status captured structurally
-// at the fetch site (or a fetch timeout) — never by matching free text in
-// the provider's error body, which used to misclassify e.g. a 400 whose
-// body happened to contain "503" and re-spend the call on the fallback.
-const CAPACITY_STATUSES = new Set([429, 503, 529]);
-
-function isCapacityError(err) {
-  return Boolean(err && CAPACITY_STATUSES.has(err.status));
-}
-
 function providerError(status, errText) {
   const err = new Error(`Gemini API ${status}: ${String(errText || "").slice(0, 180)}`);
   err.status = status;
   return err;
+}
+
+// Optional. Extraction does not need long reasoning; a budget of 0 is much
+// faster on models that support thinkingBudget. Unset = model default.
+function thinkingConfig() {
+  const raw = process.env.GEMINI_THINKING_BUDGET;
+  if (raw === undefined || raw === "") return {};
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? { thinkingConfig: { thinkingBudget: n } } : {};
 }
 
 async function callGeminiModel(model, apiKey, { systemPrompt, parts, temperature, maxOutputTokens }) {
@@ -212,7 +214,7 @@ async function callGeminiModel(model, apiKey, { systemPrompt, parts, temperature
         method: "POST",
         // A hanging provider must not stall the function for its full
         // 60s budget; 25s leaves room for one fallback attempt.
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(20000),
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
@@ -224,6 +226,7 @@ async function callGeminiModel(model, apiKey, { systemPrompt, parts, temperature
             responseMimeType: "application/json",
             temperature,
             maxOutputTokens,
+            ...thinkingConfig(),
           },
         }),
       }
@@ -251,7 +254,7 @@ async function callGeminiModel(model, apiKey, { systemPrompt, parts, temperature
 
 // ---- Drug interaction check ----
 
-const IX_PROMPT = `You are a drug-interaction checker for Oshudh, a medication companion app.
+export const IX_PROMPT = `You are a drug-interaction checker for Oshudh, a medication companion app.
 Given a list of medicines (Bangladeshi brand names with strengths), list pairwise
 interactions that are well established in clinical references.
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Footer from "@/components/Footer";
+import Footer from "@/components/layout/Footer";
 
 export const metadata = {
   title: "Terms of Use — Oshudh",
@@ -69,6 +69,8 @@ export default function Terms() {
         <h2>Contact</h2>
         <p>
           Questions about these terms:{" "}
+          <a href="mailto:shakilahmedzunayed@gmail.com">shakilahmedzunayed@gmail.com</a>
+          <br />
           <a href="mailto:contact@arafatarzu.me">contact@arafatarzu.me</a>
         </p>
       </article>

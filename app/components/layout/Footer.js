@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function Footer() {
   return (
     <footer className="footer">
-      Oshudh · built for the Meta Global AI Developer Hackathon
+      Oshudh · built for AI Builders Congress
       <nav className="footer-nav">
         <Link href="/privacy">Privacy</Link>
         <span aria-hidden="true">·</span>

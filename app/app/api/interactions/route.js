@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
-import { checkInteractions } from "@/lib/providers/gemini";
+import { aiConfigured, aiCheckInteractions } from "@/lib/ai";
 import { findDeterministicFindings, mergeFindings } from "@/lib/duplicate-check";
 
 // POST /api/interactions  { medicines: [{ name, strength }] }
@@ -94,7 +94,7 @@ export async function POST(req) {
       return NextResponse.json({ interactions: [] });
     }
     const deterministic = findDeterministicFindings(checked.medicines);
-    if (!process.env.GEMINI_API_KEY) {
+    if (!aiConfigured()) {
       return NextResponse.json({
         interactions: deterministic,
         deterministic_only: true,
@@ -114,7 +114,7 @@ export async function POST(req) {
     }
     let result;
     try {
-      result = await checkInteractions(checked.medicines);
+      result = await aiCheckInteractions(checked.medicines);
     } catch {
       return NextResponse.json({
         interactions: deterministic,

@@ -39,3 +39,16 @@ export const CHEAPEST_TIP =
 
 export const CHAIN_TIP =
   "Popular, Ibn Sina and LabAid have branches all over Dhaka. Prices vary by branch, call ahead to confirm.";
+
+// Well-known private hospitals and diagnostic chains in Dhaka (not a ranking).
+export const HOSPITALS = [
+  { name: "Popular Diagnostic Centre", url: "https://www.populardiagnostic.com" },
+  { name: "Ibn Sina Trust", url: "https://ibnsinatrust.com" },
+  { name: "LABAID", url: "https://labaid.com.bd" },
+  { name: "Square Hospitals", url: "https://squarehospital.com" },
+  { name: "Evercare Hospital Dhaka", url: "https://www.evercarebd.com" },
+];
+
+export const MORE_HOSPITALS_URL =
+  "https://www.google.com/search?q=" +
+  encodeURIComponent("hospitals and diagnostic centres for lab tests in Dhaka");
