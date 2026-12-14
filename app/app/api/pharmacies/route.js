@@ -4,6 +4,7 @@ import {
   SEARCH_RADIUS_M,
   buildPharmacyQuery,
   buildPhoneQuery,
+  distanceM,
   parseOverpass,
   phonePattern,
 } from "@/lib/pharmacy";
@@ -20,8 +21,8 @@ const LIMITS = [
 ];
 // Public Overpass servers. Tried in order if one is busy or times out.
 const OVERPASS_URLS = [
-  "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
 ];
 const FALLBACK_RADIUS_M = 5000;
 // Distances the user can choose (metres). Kept small so the Overpass query stays fast.
@@ -37,7 +38,7 @@ async function runOverpass(query) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(10000),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: "data=" + encodeURIComponent(query),
       });
@@ -53,6 +54,64 @@ async function runOverpass(query) {
     }
   }
   throw lastErr || new Error("no map data service available");
+}
+
+async function runNominatim(from, radius) {
+  const dLat = radius / 111320;
+  const dLng = radius / (111320 * Math.cos((from.lat * Math.PI) / 180));
+  const params = new URLSearchParams({
+    q: "pharmacy",
+    format: "jsonv2",
+    limit: "40",
+    bounded: "1",
+    addressdetails: "0",
+    extratags: "1",
+    viewbox: [
+      (from.lng - dLng).toFixed(6),
+      (from.lat + dLat).toFixed(6),
+      (from.lng + dLng).toFixed(6),
+      (from.lat - dLat).toFixed(6),
+    ].join(","),
+  });
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+    signal: AbortSignal.timeout(10000),
+    headers: { "User-Agent": "Oshudh pharmacy finder (oshudh.vercel.app)" },
+  });
+  if (!res.ok) throw new Error(`nominatim ${res.status}`);
+  const rows = await res.json();
+  if (!Array.isArray(rows)) throw new Error("nominatim bad response");
+  const out = [];
+  for (const row of rows) {
+    const lat = Number(row.lat);
+    const lon = Number(row.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const distance = Math.round(distanceM(from, { lat, lng: lon }));
+    if (distance > radius) continue;
+    const parts = String(row.display_name || "").split(",").map((s) => s.trim()).filter(Boolean);
+    out.push({
+      id: `${row.osm_type || "node"}-${row.osm_id || `${lat},${lon}`}`,
+      name: String(row.name || parts[0] || "Pharmacy").slice(0, 80),
+      lat,
+      lon,
+      address: parts.slice(1).join(", ").slice(0, 120),
+      phone: String(row.extratags?.phone || row.extratags?.["contact:phone"] || "").slice(0, 40),
+      hours: String(row.extratags?.opening_hours || "").slice(0, 80),
+      distance,
+    });
+  }
+  out.sort((a, b) => a.distance - b.distance);
+  return out.slice(0, 50);
+}
+
+async function searchNearby(from, radius) {
+  try {
+    const json = await runOverpass(buildPharmacyQuery(from.lat, from.lng, radius));
+    const pharmacies = parseOverpass(json, from);
+    if (pharmacies.length > 0) return pharmacies;
+  } catch (err) {
+    console.error("overpass search failed, trying nominatim:", err && err.message);
+  }
+  return runNominatim(from, radius);
 }
 
 function tooMany(retryAfter) {
@@ -101,21 +160,19 @@ export async function POST(req) {
   if (!rl.ok) return tooMany(rl.retryAfter);
 
   try {
-    // The user can pick a range. Without a pick, 2 km and then 5 km are tried.
-    const picked = from && ALLOWED_RANGES.includes(Number(body?.radius)) ? Number(body.radius) : null;
-    if (picked) {
-      const pj = await runOverpass(buildPharmacyQuery(from.lat, from.lng, picked));
-      return NextResponse.json({ pharmacies: parseOverpass(pj, from), radius_m: picked });
+    if (!from) {
+      const json = await runOverpass(query);
+      return NextResponse.json({ pharmacies: parseOverpass(json, null), radius_m: null });
     }
-
-    let json = await runOverpass(query);
-    let pharmacies = parseOverpass(json, from);
-    let radius = from ? SEARCH_RADIUS_M : null;
-
-    // Nothing within 2 km: look a little wider before saying none exist.
-    if (from && pharmacies.length === 0) {
-      json = await runOverpass(buildPharmacyQuery(from.lat, from.lng, FALLBACK_RADIUS_M));
-      pharmacies = parseOverpass(json, from);
+    const picked = ALLOWED_RANGES.includes(Number(body?.radius)) ? Number(body.radius) : null;
+    if (picked) {
+      const pharmacies = await searchNearby(from, picked);
+      return NextResponse.json({ pharmacies, radius_m: picked });
+    }
+    let pharmacies = await searchNearby(from, SEARCH_RADIUS_M);
+    let radius = SEARCH_RADIUS_M;
+    if (pharmacies.length === 0) {
+      pharmacies = await runNominatim(from, FALLBACK_RADIUS_M);
       radius = FALLBACK_RADIUS_M;
     }
     return NextResponse.json({ pharmacies, radius_m: radius });
