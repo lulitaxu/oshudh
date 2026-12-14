@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 // Public route that spends paid model quota, so limit per IP like /parse.
 const EXPLAIN_LIMITS = [
-  { limit: 5, windowMs: 60 * 1000 },
+  { limit: 5, windowMs: 60 * 1000, global: 20 },
   { limit: 20, windowMs: 60 * 60 * 1000 },
 ];
 

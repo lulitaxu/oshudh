@@ -59,3 +59,38 @@ export const SAMPLE_PARSE = {
   overall_confidence: "high",
   uncertain_spans: ["timing note on Cardioplex", "duration note on Antibac"],
 };
+
+export const SAMPLE_EXPLANATIONS = [
+  {
+    name: "Seclo 20mg",
+    text: "নমুনা ব্যাখ্যা: এটি পেটের অ্যাসিড কমানোর ওষুধের উদাহরণ। নমুনা প্রেসক্রিপশনে সকালে খালি পেটে ১টি ক্যাপসুল লেখা আছে। এটি আসল নির্দেশনা নয়।",
+  },
+  {
+    name: "Napa 500mg",
+    text: "নমুনা ব্যাখ্যা: এটি জ্বর ও ব্যথার ওষুধের উদাহরণ। নমুনা প্রেসক্রিপশনে দুপুরে ১টি ট্যাবলেট লেখা আছে। এটি আসল নির্দেশনা নয়।",
+  },
+  {
+    name: "Vitacal 500mg",
+    text: "নমুনা ব্যাখ্যা: এটি ক্যালসিয়াম সাপ্লিমেন্টের উদাহরণ। নমুনা প্রেসক্রিপশনে সকালে ও রাতে খাবারের পর ১টি করে ট্যাবলেট লেখা আছে। এটি আসল নির্দেশনা নয়।",
+  },
+  {
+    name: "Cardioplex 2.5mg",
+    text: "নমুনা ব্যাখ্যা: এটি একটি কাল্পনিক ওষুধের উদাহরণ। নমুনা প্রেসক্রিপশনে রাতে ১টি ট্যাবলেট লেখা আছে। এটি আসল নির্দেশনা নয়।",
+  },
+  {
+    name: "Antibac 400mg",
+    text: "নমুনা ব্যাখ্যা: এটি অ্যান্টিবায়োটিক জাতীয় ওষুধের উদাহরণ। নমুনা প্রেসক্রিপশনে সকালে ও রাতে অর্ধেক করে ট্যাবলেট ৭ দিন লেখা আছে। এটি আসল নির্দেশনা নয়।",
+  },
+];
+
+export const SAMPLE_INTERACTIONS = {
+  interactions: [
+    {
+      drugs: ["Vitacal", "Antibac"],
+      severity: "moderate",
+      effect:
+        "Sample result: calcium can reduce absorption of some antibiotics, so they are usually taken hours apart. This is sample data, not a check of real medicines.",
+    },
+  ],
+  sample: true,
+};

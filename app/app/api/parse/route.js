@@ -67,7 +67,7 @@ function pickProvider() {
 // 2026-11-11): quota protection now comes from the global ceiling, so
 // users sharing one CGNAT egress IP starve each other less.
 const PARSE_LIMITS = [
-  { limit: 5, windowMs: 60 * 1000 },
+  { limit: 5, windowMs: 60 * 1000, global: 20 },
   { limit: 20, windowMs: 60 * 60 * 1000 },
 ];
 

@@ -6,8 +6,8 @@ import { rateLimit } from "@/lib/rate-limit";
 export const maxDuration = 20;
 
 const LIMITS = [
-  { limit: 20, windowMs: 60 * 1000 },
-  { limit: 200, windowMs: 60 * 60 * 1000 },
+  { limit: 10, windowMs: 60 * 1000, global: 60 },
+  { limit: 100, windowMs: 60 * 60 * 1000 },
 ];
 
 const ok = (p) =>

@@ -16,7 +16,7 @@ import {
 export const maxDuration = 30;
 
 const LIMITS = [
-  { limit: 10, windowMs: 60 * 1000 },
+  { limit: 10, windowMs: 60 * 1000, global: 60 },
   { limit: 60, windowMs: 60 * 60 * 1000 },
 ];
 // Public Overpass servers. Tried in order if one is busy or times out.

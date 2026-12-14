@@ -14,8 +14,8 @@ export const maxDuration = 60;
 // quota protection now comes from the global ceiling, so users sharing
 // one CGNAT egress IP starve each other less.
 const INTERACTION_LIMITS = [
-  { limit: 10, windowMs: 60 * 1000 },
-  { limit: 40, windowMs: 60 * 60 * 1000 },
+  { limit: 5, windowMs: 60 * 1000, global: 20 },
+  { limit: 30, windowMs: 60 * 60 * 1000 },
 ];
 
 // A prescription rarely lists more than a dozen medicines; cap the list

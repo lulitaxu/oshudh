@@ -112,8 +112,14 @@ function restStore(baseUrl, token) {
 }
 
 function pickStore() {
-  const url = process.env.RATE_LIMIT_STORE_URL;
-  const token = process.env.RATE_LIMIT_STORE_TOKEN;
+  const url =
+    process.env.RATE_LIMIT_STORE_URL ||
+    process.env.UPSTASH_REDIS_REST_URL ||
+    process.env.KV_REST_API_URL;
+  const token =
+    process.env.RATE_LIMIT_STORE_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.KV_REST_API_TOKEN;
   if (url && token) {
     const remote = restStore(url, token);
     return {
@@ -140,10 +146,16 @@ const store = pickStore();
 
 async function overLimit(req, route, limits, count) {
   const ip = clientIp(req);
-  for (const { limit, windowMs } of limits) {
+  for (const { limit, windowMs, global } of limits) {
     const r = await store.hit(`${route}:${ip}:${windowMs}`, windowMs, count);
     if (r.count > limit) {
       return { ok: false, retryAfter: r.retryAfter };
+    }
+    if (global) {
+      const g = await store.hit(`${route}:global:${windowMs}`, windowMs, count);
+      if (g.count > global) {
+        return { ok: false, retryAfter: g.retryAfter };
+      }
     }
   }
   return { ok: true };
@@ -171,7 +183,7 @@ export async function peekRateLimit(req, route, limits) {
 // OSHUDH_DAILY_PROVIDER_CAP if real traffic ever approaches it. Shared
 // across instances when the REST store is configured; per-instance
 // otherwise.
-const DEFAULT_DAILY_PROVIDER_CAP = 500;
+const DEFAULT_DAILY_PROVIDER_CAP = 300;
 const BUDGET_TTL_MS = 48 * 3600 * 1000;
 
 export async function consumeProviderBudget() {

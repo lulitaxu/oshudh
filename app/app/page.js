@@ -14,6 +14,11 @@ import MedicineCard from "@/components/medicines/MedicineCard";
 import MedicineEditor from "@/components/medicines/MedicineEditor";
 import ScheduleView from "@/components/schedule/ScheduleView";
 import LabTestRow from "@/components/labs/LabTestRow";
+import {
+  SAMPLE_PARSE,
+  SAMPLE_EXPLANATIONS,
+  SAMPLE_INTERACTIONS,
+} from "@/lib/mock";
 
 export default function Home() {
   const [preview, setPreview] = useState(null);
@@ -132,6 +137,25 @@ export default function Home() {
     }
   }
 
+  function loadSample() {
+    setPreview(null);
+    setResult({ ...SAMPLE_PARSE, demo: true, sample: true });
+    setMeds(SAMPLE_PARSE.medicines);
+    setActiveSec("sec-medicines");
+    setEditing(false);
+    setBnState("idle");
+    setBnResult(null);
+    setBnError("");
+    setOpenCards({ 0: true });
+    setTaken({});
+    setReviewed({});
+    setIxResult(null);
+    setIxState("idle");
+    setIxError("");
+    setError("");
+    setPhase("done");
+  }
+
   function reset() {
     setPreview(null);
     setResult(null);
@@ -161,6 +185,11 @@ export default function Home() {
   /* ---------- drug interaction check ---------- */
   async function checkInteractions() {
     if (!result) return;
+    if (result.sample) {
+      setIxResult(SAMPLE_INTERACTIONS);
+      setIxState("done");
+      return;
+    }
     setIxState("loading");
     setIxError("");
     try {
@@ -234,6 +263,11 @@ export default function Home() {
   /* ---------- Bangla plain-language explanations ---------- */
   async function explainInBangla() {
     if (meds.length === 0) return;
+    if (result?.sample) {
+      setBnResult(SAMPLE_EXPLANATIONS);
+      setBnState("done");
+      return;
+    }
     setBnState("loading");
     setBnError("");
     try {
@@ -305,6 +339,12 @@ export default function Home() {
           <p>
             Take a photo of a handwritten prescription. Oshudh lists each
             medicine with its dose schedule and sets dose alarms.
+          </p>
+          <button className="btn ghost" onClick={loadSample}>
+            Try a sample prescription
+          </button>
+          <p className="hint">
+            No photo handy? See the full result with sample data.
           </p>
         </section>
       )}
@@ -397,8 +437,16 @@ export default function Home() {
         <div className="split">
           <aside className="split-left">
             <div className="rx-panel">
-              <p className="rx-label">Your prescription</p>
-              {preview && preview.startsWith("data:image/heic") ? (
+              <p className="rx-label">
+                {result.sample ? "Sample prescription" : "Your prescription"}
+              </p>
+              {result.sample ? (
+                <p className="hint" style={{ margin: 0 }}>
+                  Sample data for demonstration. These are not real
+                  medicines prescribed to anyone. Upload a photo to read
+                  your own prescription.
+                </p>
+              ) : preview && preview.startsWith("data:image/heic") ? (
                 <p className="hint" style={{ margin: 0 }}>
                   HEIC photo scanned. A preview is not shown in this browser.
                 </p>
@@ -411,8 +459,9 @@ export default function Home() {
           <div id="feature-body" />
           {result.demo && (
             <p className="demo-notice">
-              Demo mode — showing sample medicines, not your prescription.
-              Live AI reading activates with an API key.
+              {result.sample
+                ? "Sample prescription — sample medicines for demonstration, not medical advice. Upload a photo to read your own."
+                : "Demo mode — showing sample medicines, not your prescription. Live AI reading activates with an API key."}
             </p>
           )}
           <div hidden={activeSec !== "sec-medicines"}>
@@ -557,7 +606,11 @@ export default function Home() {
                   </div>
                 ) : null
               )}
-              <p className="hint">AI-written. Verify with your pharmacist.</p>
+              <p className="hint">
+                {result.sample
+                  ? "Sample notes for the sample prescription."
+                  : "AI-written. Verify with your pharmacist."}
+              </p>
             </>
           )}
 
@@ -611,9 +664,11 @@ export default function Home() {
           )}
           {ixState === "done" && (
             <p className="hint">
-              {ixResult?.deterministic_only
-                ? "Only a small built-in list was checked (no AI). Always verify with your pharmacist."
-                : "AI-suggested. Always verify with your pharmacist."}
+              {ixResult?.sample
+                ? "Sample safety result for the sample prescription."
+                : ixResult?.deterministic_only
+                  ? "Only a small built-in list was checked (no AI). Always verify with your pharmacist."
+                  : "AI-suggested. Always verify with your pharmacist."}
             </p>
           )}
 
