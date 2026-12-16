@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { EllipsisVertical } from "lucide-react";
 import { NavIcon, goToFeature } from "@/components/layout/nav-icons";
 
 // Phone-only "⋮" menu: lists every feature (the tab pill is hidden on phones).
@@ -35,11 +36,7 @@ export default function FeatureMenu({ sections, active, onSelect }) {
         aria-expanded={open}
         title="Features"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none" />
-          <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
-          <circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none" />
-        </svg>
+<EllipsisVertical aria-hidden="true" />
       </button>
       {open && (
         <div className="hdr-menu-panel" role="menu" aria-label="Features">

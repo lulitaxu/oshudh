@@ -342,3 +342,8 @@ button.brand-home:disabled { cursor: default; opacity: 0.6; }
 .pf-range { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-range-btn { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .pf-range-btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Radix Switch state (mirrors the .on rules in earlier passes) */
+.am-switch[data-state="checked"] { background: var(--ink); border-color: var(--ink); }
+.am-switch[data-state="checked"] span { transform: translateX(20px); }
+.am-switch[data-disabled] { opacity: 0.45; cursor: default; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ArrowUp, Plus } from "lucide-react";
 import { PARSE_STEPS } from "@/lib/constants";
 import { isValidParseResult, isValidIxResult } from "@/lib/validate";
 import { isHeic } from "@/lib/image";
@@ -8,7 +9,14 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import HospitalLinks from "@/components/labs/HospitalLinks";
 import Reminders from "@/components/reminders/Reminders";
-import PharmacyPanel from "@/components/pharmacy/PharmacyPanel";
+import dynamic from "next/dynamic";
+
+// Pharmacy panel (Radix Dialog + finder + toasts) loads on first open,
+// keeping it out of the initial bundle.
+const PharmacyPanel = dynamic(
+  () => import("@/components/pharmacy/PharmacyPanel"),
+  { ssr: false }
+);
 import ResultsBoundary from "@/components/common/ResultsBoundary";
 import MedicineCard from "@/components/medicines/MedicineCard";
 import MedicineEditor from "@/components/medicines/MedicineEditor";
@@ -403,9 +411,7 @@ export default function Home() {
                 aria-label="Choose a prescription photo"
                 title="Choose a photo"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
+<Plus aria-hidden="true" />
               </button>
               <button
                 className="ask-send"
@@ -414,9 +420,7 @@ export default function Home() {
                 aria-label="Read my prescription"
                 title="Read my prescription"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 19V5M5 12l7-7 7 7" />
-                </svg>
+<ArrowUp aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -737,9 +741,7 @@ export default function Home() {
               aria-label="Scan another prescription"
               title="Scan another prescription"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
+<Plus aria-hidden="true" />
             </button>
           </div>
         </div>

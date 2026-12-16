@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { distanceM } from "@/lib/pharmacy";
 import PharmacyList from "@/components/pharmacy/PharmacyList";
 
@@ -90,8 +91,11 @@ export default function PharmacyFinder({ medicines }) {
     const text = `আপনাদের কাছে এই ওষুধগুলো আছে কি? ${names}`;
     navigator.clipboard
       .writeText(text)
-      .then(() => setCopied(true))
-      .catch(() => {});
+      .then(() => {
+        setCopied(true);
+        toast.success("Message copied");
+      })
+      .catch(() => toast.error("Could not copy the message"));
   }
 
   const googleAreaUrl = pos ? `https://www.google.com/maps/search/pharmacy/@${pos.lat},${pos.lng},15z` : null;

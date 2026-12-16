@@ -1,4 +1,5 @@
 import { Fraunces } from "next/font/google";
+import { Toaster } from "sonner";
 import "@/styles/01-base.css";
 import "@/styles/02-features.css";
 import "@/styles/03-premium-pass.css";
@@ -40,7 +41,10 @@ export default function RootLayout({ children }) {
         <meta name="google-site-verification" content="vfhJtQno49ZKVOYaHrMhe9iaQ-y8eu8-FsjHtva1QK4" />
         <script defer src="/_vercel/insights/script.js"></script>
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster position="bottom-center" />
+      </body>
     </html>
   );
 }

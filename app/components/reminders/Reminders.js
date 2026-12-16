@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import * as Switch from "@radix-ui/react-switch";
 import {
   DEFAULT_TIMES,
   MAX_CUSTOM,
@@ -224,16 +225,17 @@ export default function Reminders({ medicines, onAlarm }) {
             )}
           </p>
         </div>
-        <button
-          role="switch"
-          aria-checked={settings.on}
+        <Switch.Root
           aria-label="Dose alarms"
           className={`am-switch${settings.on ? " on" : ""}`}
           disabled={items.length === 0}
-          onClick={() => setOn(!settings.on)}
+          checked={settings.on}
+          onCheckedChange={setOn}
         >
-          <span />
-        </button>
+          <Switch.Thumb asChild>
+            <span />
+          </Switch.Thumb>
+        </Switch.Root>
       </div>
 
       {statusNote && <p className="am-note">{statusNote}</p>}
