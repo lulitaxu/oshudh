@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
 import { aiConfigured, aiCheckInteractions } from "@/lib/ai";
 import { findDeterministicFindings, mergeFindings } from "@/lib/duplicate-check";
@@ -24,37 +25,49 @@ const MAX_MEDICINES = 30;
 const MAX_NAME_CHARS = 120;
 const MAX_STRENGTH_CHARS = 40;
 
+const medicinesSchema = z
+  .array(
+    z
+      .unknown()
+      .transform((m) => (m && typeof m === "object" ? m : {}))
+      .pipe(
+        z.object({
+      name: z
+        .string({ error: "Each medicine needs a name." })
+        .max(MAX_NAME_CHARS, {
+          error: `Medicine names must be ${MAX_NAME_CHARS} characters or fewer.`,
+        })
+        .refine((v) => v.trim().length > 0, {
+          error: "Each medicine needs a name.",
+        })
+        .transform((v) => v.trim()),
+      strength: z
+        .string({
+          error: `Medicine strength must be ${MAX_STRENGTH_CHARS} characters or fewer.`,
+        })
+        .max(MAX_STRENGTH_CHARS, {
+          error: `Medicine strength must be ${MAX_STRENGTH_CHARS} characters or fewer.`,
+        })
+        .transform((v) => v.trim())
+        .nullish()
+        .transform((v) => v ?? undefined),
+        })
+      )
+  )
+  .max(MAX_MEDICINES, {
+    error: `Too many medicines in one check. Please keep it to ${MAX_MEDICINES} or fewer.`,
+  });
+
 function sanitizeMedicines(medicines) {
   if (!Array.isArray(medicines)) return null;
-  if (medicines.length > MAX_MEDICINES) {
-    return {
-      error: `Too many medicines in one check. Please keep it to ${MAX_MEDICINES} or fewer.`,
-    };
+  const parsed = medicinesSchema.safeParse(medicines);
+  if (!parsed.success) {
+    const tooMany = parsed.error.issues.find(
+      (i) => i.path.length === 0
+    );
+    return { error: (tooMany || parsed.error.issues[0]).message };
   }
-  const clean = [];
-  for (const m of medicines) {
-    if (!m || typeof m.name !== "string" || m.name.trim().length === 0) {
-      return { error: "Each medicine needs a name." };
-    }
-    if (m.name.length > MAX_NAME_CHARS) {
-      return {
-        error: `Medicine names must be ${MAX_NAME_CHARS} characters or fewer.`,
-      };
-    }
-    if (
-      m.strength != null &&
-      (typeof m.strength !== "string" || m.strength.length > MAX_STRENGTH_CHARS)
-    ) {
-      return {
-        error: `Medicine strength must be ${MAX_STRENGTH_CHARS} characters or fewer.`,
-      };
-    }
-    clean.push({
-      name: m.name.trim(),
-      strength: typeof m.strength === "string" ? m.strength.trim() : undefined,
-    });
-  }
-  return { medicines: clean };
+  return { medicines: parsed.data };
 }
 
 function tooMany(retryAfter) {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { SAMPLE_PARSE } from "@/lib/mock";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
 import { aiProvider, aiParsePrescription } from "@/lib/ai";
@@ -57,6 +58,42 @@ function imageBytesMatchType(image, imageType) {
   }
 }
 
+
+// Request shape and limits, in the order errors are reported: data URL,
+// supported type, then size. Magic-byte verification stays below.
+const parseBodySchema = z
+  .unknown()
+  .transform((b) => (b && typeof b === "object" ? b : {}))
+  .pipe(
+    z.object({
+    image: z
+      .string({ error: "Send an image as a data URL." })
+      .startsWith("data:", { error: "Send an image as a data URL." }),
+    })
+  )
+  .superRefine(({ image }, ctx) => {
+    const imageType = /^data:([^;,]+)/.exec(image)?.[1]?.toLowerCase();
+    if (!ALLOWED_IMAGE_TYPES.has(imageType)) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "That image type is not supported. Send a JPEG, PNG, WebP or HEIC photo.",
+      });
+      return;
+    }
+    if (image.length > MAX_IMAGE_CHARS) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Image too large. Use a smaller photo.",
+        params: { status: 413 },
+      });
+    }
+  })
+  .transform(({ image }) => ({
+    image,
+    imageType: /^data:([^;,]+)/.exec(image)[1].toLowerCase(),
+  }));
+
 function pickProvider() {
   return aiProvider();
 }
@@ -96,29 +133,15 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-    const { image } = body || {};
-    if (!image || typeof image !== "string" || !image.startsWith("data:")) {
+    const parsedBody = parseBodySchema.safeParse(body);
+    if (!parsedBody.success) {
+      const issue = parsedBody.error.issues[0];
       return NextResponse.json(
-        { error: "Send an image as a data URL." },
-        { status: 400 }
+        { error: issue.message },
+        { status: issue.params?.status || 400 }
       );
     }
-    const imageType = /^data:([^;,]+)/.exec(image)?.[1]?.toLowerCase();
-    if (!ALLOWED_IMAGE_TYPES.has(imageType)) {
-      return NextResponse.json(
-        {
-          error:
-            "That image type is not supported. Send a JPEG, PNG, WebP or HEIC photo.",
-        },
-        { status: 400 }
-      );
-    }
-    if (image.length > MAX_IMAGE_CHARS) {
-      return NextResponse.json(
-        { error: "Image too large. Use a smaller photo." },
-        { status: 413 }
-      );
-    }
+    const { image, imageType } = parsedBody.data;
     if (!imageBytesMatchType(image, imageType)) {
       return NextResponse.json(
         {

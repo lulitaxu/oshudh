@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { rateLimit, peekRateLimit, consumeProviderBudget } from "@/lib/rate-limit";
 import { aiConfigured, aiJson } from "@/lib/ai";
 
@@ -34,30 +35,53 @@ End each note with the line: ডাক্তার বা ফার্মাস�
 Output JSON only: { "explanations": [ "note for medicine 1", "note for medicine 2" ] }
 Return the same number of items, in the same order.`;
 
-function str(v, max) {
-  return typeof v === "string" ? v.trim().slice(0, max) : "";
-}
+const clipped = (max) =>
+  z.unknown().transform((v) =>
+    typeof v === "string" ? v.trim().slice(0, max) : ""
+  );
 
-// Rebuilds each medicine from string fields only. Anything else is dropped.
+const explainMedicinesSchema = z
+  .array(
+    z
+      .unknown()
+      .transform((m) => (m && typeof m === "object" ? m : {}))
+      .pipe(
+        z.object({
+          name: clipped(MAX_NAME),
+          strength: clipped(MAX_SHORT),
+          schedule_raw: clipped(MAX_SHORT),
+          instruction_note: clipped(MAX_NOTE),
+          schedule: z
+            .unknown()
+            .transform((s) =>
+              s && typeof s === "object" ? s : {}
+            )
+            .pipe(
+              z.object({
+                morning: clipped(MAX_SHORT),
+                noon: clipped(MAX_SHORT),
+                night: clipped(MAX_SHORT),
+              })
+            ),
+        })
+      )
+      .transform((m) => ({
+        name: m.name,
+        strength: m.strength,
+        schedule_raw: m.schedule_raw,
+        morning: m.schedule.morning || "none",
+        noon: m.schedule.noon || "none",
+        night: m.schedule.night || "none",
+        note: m.instruction_note,
+      }))
+      .refine((m) => m.name.length > 0)
+  )
+  .min(1)
+  .max(MAX_MEDICINES);
+
 function sanitize(list) {
-  if (!Array.isArray(list) || list.length === 0) return null;
-  if (list.length > MAX_MEDICINES) return null;
-  const out = [];
-  for (const m of list) {
-    const name = str(m && m.name, MAX_NAME);
-    if (!name) return null;
-    const s = m.schedule && typeof m.schedule === "object" ? m.schedule : {};
-    out.push({
-      name,
-      strength: str(m.strength, MAX_SHORT),
-      schedule_raw: str(m.schedule_raw, MAX_SHORT),
-      morning: str(s.morning, MAX_SHORT) || "none",
-      noon: str(s.noon, MAX_SHORT) || "none",
-      night: str(s.night, MAX_SHORT) || "none",
-      note: str(m.instruction_note, MAX_NOTE),
-    });
-  }
-  return out;
+  const parsed = explainMedicinesSchema.safeParse(list);
+  return parsed.success ? parsed.data : null;
 }
 
 function describe(m) {
@@ -69,16 +93,22 @@ function describe(m) {
   ].join(" | ");
 }
 
+const explanationsSchema = z.object({
+  explanations: z.array(
+    z.unknown().transform((v) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, MAX_TEXT) : null
+    )
+  ),
+});
+
 function validate(data, count) {
-  if (!data || !Array.isArray(data.explanations)) {
+  const parsed = explanationsSchema.safeParse(data);
+  if (!parsed.success) {
     throw new Error("model returned bad explanation data");
   }
-  const out = [];
-  for (let i = 0; i < count; i++) {
-    const t = data.explanations[i];
-    out.push(typeof t === "string" && t.trim() ? t.trim().slice(0, MAX_TEXT) : null);
-  }
-  return out;
+  return Array.from({ length: count }, (_, i) =>
+    parsed.data.explanations[i] ?? null
+  );
 }
 
 function tooMany(retryAfter) {

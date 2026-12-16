@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { rateLimit, peekRateLimit } from "@/lib/rate-limit";
 import {
   SEARCH_RADIUS_M,
@@ -114,6 +115,22 @@ async function searchNearby(from, radius) {
   return runNominatim(from, radius);
 }
 
+
+// Number() coercion preserved exactly (numeric strings from clients work,
+// anything else becomes NaN and fails). Phone search is validated by
+// phonePattern in lib/pharmacy.js, which owns the BD number rules.
+const coordinate = (min, max) =>
+  z.unknown().transform((v) => Number(v)).pipe(z.number().min(min).max(max));
+const locationSchema = z
+  .unknown()
+  .transform((b) => (b && typeof b === "object" ? b : {}))
+  .pipe(
+    z.object({
+      lat: coordinate(-90, 90),
+      lng: coordinate(-180, 180),
+    })
+  );
+
 function tooMany(retryAfter) {
   return NextResponse.json(
     { error: "Too many searches in a short time. Please wait a little." },
@@ -144,16 +161,12 @@ export async function POST(req) {
     }
     query = buildPhoneQuery(pattern);
   } else {
-    const lat = Number(body?.lat);
-    const lng = Number(body?.lng);
-    if (
-      !Number.isFinite(lat) || !Number.isFinite(lng) ||
-      lat < -90 || lat > 90 || lng < -180 || lng > 180
-    ) {
+    const parsed = locationSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json({ error: "Send a valid location." }, { status: 400 });
     }
-    from = { lat, lng };
-    query = buildPharmacyQuery(lat, lng, SEARCH_RADIUS_M);
+    from = parsed.data;
+    query = buildPharmacyQuery(from.lat, from.lng, SEARCH_RADIUS_M);
   }
 
   const rl = await rateLimit(req, "pharmacy", LIMITS);
