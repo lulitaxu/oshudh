@@ -65,9 +65,9 @@ export default function Privacy() {
 
         <h2>Location and maps</h2>
         <p>
-          If you use the pharmacy search or map, your location is sent to our
-          server to find nearby pharmacies (OpenStreetMap data) and to draw a
-          route (the public OSRM routing service). We do not store it.
+          If you use the pharmacy search, your location is sent to our
+          server to find nearby pharmacies (OpenStreetMap data). We do not
+          store it.
         </p>
 
         <h2>What we don't collect</h2>
